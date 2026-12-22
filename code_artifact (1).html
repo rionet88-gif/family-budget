@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Домашняя бухгалтерия</title>
+  <!-- Подключение шрифта Inter и Tailwind CSS -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Плавные переходы и кастомный скроллбар */
+    body { transition: background-color 0.2s ease, color 0.2s ease; }
+    .primary-grad { background: linear-gradient(135deg, #4353ff 0%, #6366f1 100%); }
+    .primary-grad:hover { opacity: 0.94; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .dark .custom-scroll::-webkit-scrollbar-thumb { background: #475569; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes voicePulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+    }
+    .voice-listening { animation: voicePulse 1.4s infinite; }
+  </style>
+</head>
+<body class="bg-[#f1f5f9] dark:bg-slate-900 text-slate-900 dark:text-slate-100 min-h-screen p-3 sm:p-5 font-sans antialiased">
+
+  <div class="max-w-6xl mx-auto flex flex-col gap-5">
+
+    <!-- 1. Шапка приложения -->
+    <header class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl primary-grad flex items-center justify-center text-xl shadow-md shadow-indigo-500/30 select-none">
+            💰
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Домашняя бухгалтерия</h1>
+        </div>
+        <!-- Индикатор синхронизации -->
+        <div id="syncBadge" title="Статус синхронизации с Google Таблицами"
+             class="inline-flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-1.5 rounded-full">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="syncText">Локальный режим</span>
+        </div>
+      </div>
+
+      <!-- Панель фильтров и управления -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <select id="filterPeriod" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm font-medium outline-none focus:border-indigo-500 transition cursor-pointer">
+          <option value="all">За всё время</option>
+          <option value="today">Сегодня</option>
+          <option value="week">За 7 дней</option>
+          <option value="month">Этот месяц</option>
+          <option value="year">Этот год</option>
+        </select>
+
+        <select id="filterWallet" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm font-medium outline-none focus:border-indigo-500 transition cursor-pointer">
+          <option value="all">Все кошельки</option>
+        </select>
+
+        <select id="filterUser" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm font-medium outline-none focus:border-indigo-500 transition cursor-pointer">
+          <option value="all">Все участники</option>
+        </select>
+
+        <button type="button" onclick="openDictModal()"
+                class="inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 dark:hover:border-indigo-400 rounded-xl px-3.5 py-2 text-sm font-medium transition cursor-pointer">
+          ⚙️ Справочники
+        </button>
+
+        <button type="button" id="themeBtn" onclick="toggleTheme()" title="Переключить тему"
+                class="inline-flex items-center justify-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 dark:hover:border-indigo-400 rounded-xl px-3.5 py-2 text-sm transition cursor-pointer">
+          🌙
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. Кошельки и счета -->
+    <section>
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm sm:text-base font-bold text-slate-600 dark:text-slate-300">Кошельки и счета</h2>
+        <button type="button" onclick="openWalletModal()"
+                class="inline-flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 rounded-xl px-3.5 py-1.5 text-sm font-semibold shadow-sm transition cursor-pointer">
+          + Кошелёк
+        </button>
+      </div>
+      <div id="walletsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+    </section>
+
+    <!-- 3. KPI Карточки -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 shadow-sm flex flex-col gap-2.5">
+        <div class="flex items-center justify-between text-sm font-semibold text-slate-500 dark:text-slate-400">
+          <span>Баланс</span><span class="text-base">💳</span>
+        </div>
+        <div id="kpiBalance" class="text-2xl sm:text-3xl font-extrabold tracking-tight">0 ₽</div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 shadow-sm flex flex-col gap-2.5">
+        <div class="flex items-center justify-between text-sm font-semibold text-slate-500 dark:text-slate-400">
+          <span>Доходы</span><span class="text-base">📈</span>
+        </div>
+        <div id="kpiIncome" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-emerald-600 dark:text-emerald-400">0 ₽</div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 shadow-sm flex flex-col gap-2.5">
+        <div class="flex items-center justify-between text-sm font-semibold text-slate-500 dark:text-slate-400">
+          <span>Расходы</span><span class="text-base">📉</span>
+        </div>
+        <div id="kpiExpense" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-rose-500 dark:text-rose-400">0 ₽</div>
+      </div>
+    </section>
+
+    <!-- 4. Основная двухколоночная сетка -->
+    <main class="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-5 items-start">
+
+      <!-- Левая панель: Новая операция -->
+      <section class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h3 class="text-lg font-bold">Новая операция</h3>
+          <button type="button" id="voiceBtn" onclick="toggleVoiceInput()" title="Голосовой ввод операции"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:border-indigo-500 text-xs font-semibold transition cursor-pointer">
+            <span id="voiceBtnIcon">🎤</span>
+            <span id="voiceBtnText">Голос</span>
+          </button>
+        </div>
+        <div id="voiceStatus" class="hidden text-xs rounded-xl px-3 py-2 mb-3 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30"></div>
+
+        <!-- Переключатель Расход / Доход -->
+        <div class="grid grid-cols-2 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-1 mb-4">
+          <button type="button" id="btnTypeExpense" onclick="setOpType('expense')"
+                  class="py-2 rounded-lg text-sm font-semibold transition cursor-pointer bg-rose-500 text-white shadow-sm">
+            Расход
+          </button>
+          <button type="button" id="btnTypeIncome" onclick="setOpType('income')"
+                  class="py-2 rounded-lg text-sm font-semibold transition cursor-pointer text-slate-500 dark:text-slate-400">
+            Доход
+          </button>
+        </div>
+
+        <form id="txForm" onsubmit="addTransaction(event)" class="flex flex-col gap-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div class="flex flex-col gap-1">
+              <label for="txAmount" class="text-xs font-semibold text-slate-500 dark:text-slate-400">Сумма (₽)</label>
+              <input type="number" id="txAmount" step="0.01" min="0.01" placeholder="0" required
+                     class="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-sm outline-none focus:border-indigo-500" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="txDate" class="text-xs font-semibold text-slate-500 dark:text-slate-400">Дата</label>
+              <input type="date" id="txDate" required
+                     class="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-sm outline-none focus:border-indigo-500" />
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label for="txCategory" class="text-xs font-semibold text-slate-500 dark:text-slate-400">Категория</label>
+            <select id="txCategory" required
+                    class="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-sm outline-none focus:border-indigo-500"></select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div class="flex flex-col gap-1">
+              <label for="txWallet" class="text-xs font-semibold text-slate-500 dark:text-slate-400">Кошелёк</label>
+              <select id="txWallet" required
+                      class="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-sm outline-none focus:border-indigo-500"></select>
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="txUser" class="text-xs font-semibold text-slate-500 dark:text-slate-400">Пользователь</label>
+              <select id="txUser" required
+                      class="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-sm outline-none focus:border-indigo-500"></select>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label for="txComment" class="text-xs font-semibold text-slate-500 dark:text-slate-400">Комментарий (необязательно)</label>
+            <input type="text" id="txComment" placeholder="Например: магазин, аптека..."
+                   class="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-sm outline-none focus:border-indigo-500" />
+          </div>
+
+          <button type="submit"
+                  class="w-full mt-1 py-3 rounded-xl primary-grad text-white text-sm font-bold shadow-md shadow-indigo-500/25 transition cursor-pointer">
+            Добавить операцию
+          </button>
+        </form>
+      </section>
+
+      <!-- Правая панель: История операций -->
+      <section class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-bold">История операций</h3>
+          <span id="txCount" class="text-xs font-medium text-slate-500 dark:text-slate-400">0 записей</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-[1fr_160px] gap-2.5 mb-4">
+          <input type="text" id="searchInput" oninput="render()" placeholder="Поиск по комментарию или категории..."
+                 class="w-full px-3.5 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-sm outline-none focus:border-indigo-500" />
+          <select id="filterType" onchange="render()"
+                  class="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-sm outline-none focus:border-indigo-500 cursor-pointer">
+            <option value="all">Все типы</option>
+            <option value="expense">Расходы</option>
+            <option value="income">Доходы</option>
+          </select>
+        </div>
+
+        <div id="txList" class="flex flex-col gap-2 max-h-[380px] overflow-y-auto custom-scroll pr-1"></div>
+
+        <!-- Нижняя панель действий -->
+        <div class="flex flex-wrap gap-2.5 mt-5 pt-4 border-t border-slate-200 dark:border-slate-700">
+          <button type="button" onclick="openSheetsModal()"
+                  class="inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 rounded-xl px-3.5 py-2 text-sm font-medium transition cursor-pointer">
+            📊 Google Таблицы
+          </button>
+          <button type="button" onclick="openTrashModal()"
+                  class="inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 rounded-xl px-3.5 py-2 text-sm font-medium transition cursor-pointer">
+            🕘 История удалений (<span id="trashCount">0</span>)
+          </button>
+          <button type="button" onclick="exportCSV()"
+                  class="inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 rounded-xl px-3.5 py-2 text-sm font-medium transition cursor-pointer">
+            📥 Экспорт в CSV
+          </button>
+          <button type="button" onclick="openConfirmModal('clearAll')"
+                  class="inline-flex items-center gap-1.5 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 hover:border-rose-500 rounded-xl px-3.5 py-2 text-sm font-medium transition cursor-pointer">
+            🗑 Очистить все данные
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Модальное окно: Новый кошелёк -->
+  <div id="walletModal" class="fixed inset-0 bg-slate-950/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl w-full max-w-md p-5 shadow-2xl animate-fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold">Добавить кошелёк</h3>
+        <button type="button" onclick="closeModal('walletModal')" class="text-slate-400 hover:text-rose-500 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer">✕</button>
+      </div>
+      <form onsubmit="addWallet(event)" class="flex flex-col gap-3">
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Название</label>
+          <input type="text" id="wName" placeholder="Например: Кредитная карта" required
+                 class="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-sm outline-none focus:border-indigo-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Начальный баланс (₽)</label>
+            <input type="number" id="wInitial" step="0.01" value="0"
+                   class="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-sm outline-none focus:border-indigo-500" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Цвет метки</label>
+            <input type="color" id="wColor" value="#3b82f6"
+                   class="w-full h-[38px] p-1 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 cursor-pointer" />
+          </div>
+        </div>
+        <button type="submit" class="w-full mt-2 py-2.5 rounded-xl primary-grad text-white text-sm font-bold cursor-pointer">Сохранить кошелёк</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Справочники -->
+  <div id="dictModal" class="fixed inset-0 bg-slate-950/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl w-full max-w-xl max-h-[88vh] overflow-y-auto custom-scroll p-5 shadow-2xl animate-fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold">Справочники</h3>
+        <button type="button" onclick="closeModal('dictModal')" class="text-slate-400 hover:text-rose-500 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer">✕</button>
+      </div>
+      <div class="flex flex-wrap gap-2 mb-4">
+        <button type="button" class="dict-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white cursor-pointer" onclick="switchDictTab('users', this)">Пользователи</button>
+        <button type="button" class="dict-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 cursor-pointer" onclick="switchDictTab('expCats', this)">Категории расходов</button>
+        <button type="button" class="dict-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 cursor-pointer" onclick="switchDictTab('incCats', this)">Категории доходов</button>
+        <button type="button" class="dict-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 cursor-pointer" onclick="switchDictTab('wallets', this)">Кошельки</button>
+      </div>
+      <div id="dictContent"></div>
+    </div>
+  </div>
+
+  <!-- Модальное окно: История удалений -->
+  <div id="trashModal" class="fixed inset-0 bg-slate-950/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl w-full max-w-xl max-h-[88vh] overflow-y-auto custom-scroll p-5 shadow-2xl animate-fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold">История удалений</h3>
+        <button type="button" onclick="closeModal('trashModal')" class="text-slate-400 hover:text-rose-500 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer">✕</button>
+      </div>
+      <div id="trashList" class="flex flex-col gap-2"></div>
+      <div class="mt-4 flex justify-end">
+        <button type="button" onclick="openConfirmModal('emptyTrash')"
+                class="bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 hover:border-rose-500 rounded-xl px-4 py-2 text-sm font-medium cursor-pointer">
+          Очистить корзину
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Google Таблицы -->
+  <div id="sheetsModal" class="fixed inset-0 bg-slate-950/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl w-full max-w-xl p-5 shadow-2xl animate-fade-in">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-bold">Синхронизация с Google Таблицами</h3>
+        <button type="button" onclick="closeModal('sheetsModal')" class="text-slate-400 hover:text-rose-500 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">
+        Вставьте URL веб-приложения Google Apps Script (заканчивается на <code class="bg-slate-100 dark:bg-slate-900 px-1 py-0.5 rounded">/exec</code>).
+        Все данные будут синхронизироваться с вашей таблицей.
+      </p>
+      <div class="flex flex-col gap-3">
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">URL Google Apps Script Web App</label>
+          <input type="url" id="gsUrlInput" placeholder="https://script.google.com/macros/s/.../exec"
+                 class="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-sm outline-none focus:border-indigo-500" />
+        </div>
+        <label class="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
+          <input type="checkbox" id="gsAutoSync" class="w-4 h-4 accent-indigo-600 rounded" />
+          <span>Автоматически отправлять изменения в таблицу</span>
+        </label>
+        <div class="flex flex-wrap gap-2 mt-1">
+          <button type="button" onclick="saveSheetsSettings()" class="primary-grad text-white rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer">Сохранить URL</button>
+          <button type="button" onclick="pushToSheets()" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 rounded-xl px-4 py-2 text-sm font-medium cursor-pointer">⬆️ Выгрузить в таблицу</button>
+          <button type="button" onclick="pullFromSheets()" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 rounded-xl px-4 py-2 text-sm font-medium cursor-pointer">⬇️ Загрузить из таблицы</button>
+        </div>
+        <p id="gsStatus" class="text-xs text-slate-500 dark:text-slate-400"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно подтверждения (вместо confirm()) -->
+  <div id="confirmModal" class="fixed inset-0 bg-slate-950/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl w-full max-w-sm p-5 shadow-2xl animate-fade-in">
+      <h3 class="text-base font-bold mb-2" id="confirmTitle">Подтвердите действие</h3>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mb-5" id="confirmText"></p>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal('confirmModal')" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium cursor-pointer">Отмена</button>
+        <button type="button" id="confirmOkBtn" class="px-4 py-2 rounded-xl bg-rose-500 text-white text-sm font-semibold hover:bg-rose-600 cursor-pointer">Подтвердить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast уведомление -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 dark:bg-indigo-600 text-white px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-[60]"></div>
+
+  <script>
+    const STORAGE_KEY = 'home_accounting_v1';
+    const SETTINGS_KEY = 'home_accounting_settings_v1';
+
+    const DEFAULT_STATE = {
+      wallets: [
+        { id: 'w1', name: 'Наличные', color: '#10b981', initial: 0 },
+        { id: 'w2', name: 'Дебетовая карта', color: '#3b82f6', initial: 0 },
+        { id: 'w3', name: 'Счёт / Накопления', color: '#8b5cf6', initial: 0 }
+      ],
+      users: ['Общий', 'Я', 'Партнёр'],
+      categories: {
+        expense: ['Продукты', 'Транспорт', 'Жильё и ЖКХ', 'Здоровье', 'Кафе', 'Покупки', 'Другое'],
+        income: ['Зарплата', 'Подработка', 'Кэшбэк', 'Подарки', 'Проценты', 'Другое']
+      },
+      transactions: [],
+      deleted: []
+    };
+
+    let state = loadState();
+    let settings = loadSettings();
+    let currentOpType = 'expense';
+    let currentDictTab = 'users';
+    let pendingConfirmAction = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        return { ...structuredClone(DEFAULT_STATE), ...JSON.parse(raw) };
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function loadSettings() {
+      try {
+        return {
+          theme: 'light',
+          gsUrl: '',
+          autoSync: false,
+          lastSync: '',
+          ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')
+        };
+      } catch {
+        return { theme: 'light', gsUrl: '', autoSync: false, lastSync: '' };
+      }
+    }
+
+    function saveState(triggerSync = true) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (triggerSync && settings.autoSync && settings.gsUrl) {
+        pushToSheets(true);
+      }
+    }
+
+    function saveSettings() {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    }
+
+    function uid() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+
+    function fmt(num) {
+      return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(num) + ' ₽';
+    }
+
+    let toastTimer = null;
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    function setSyncBadge(mode, text) {
+      const dot = document.getElementById('syncDot');
+      const colorMap = {
+        ok: 'bg-emerald-500',
+        err: 'bg-rose-500',
+        busy: 'bg-amber-400'
+      };
+      dot.className = 'w-2 h-2 rounded-full ' + (colorMap[mode] || 'bg-slate-400');
+      document.getElementById('syncText').textContent = text;
+    }
+
+    // Тема
+    function applyTheme() {
+      document.documentElement.classList.toggle('dark', settings.theme === 'dark');
+      document.getElementById('themeBtn').textContent = settings.theme === 'dark' ? '☀️' : '🌙';
+    }
+
+    function toggleTheme() {
+      settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
+      saveSettings();
+      applyTheme();
+    }
+
+    // Переключатель Расход / Доход
+    function setOpType(type) {
+      currentOpType = type;
+      const expBtn = document.getElementById('btnTypeExpense');
+      const incBtn = document.getElementById('btnTypeIncome');
+      if (type === 'expense') {
+        expBtn.className = 'py-2 rounded-lg text-sm font-semibold transition cursor-pointer bg-rose-500 text-white shadow-sm';
+        incBtn.className = 'py-2 rounded-lg text-sm font-semibold transition cursor-pointer text-slate-500 dark:text-slate-400';
+      } else {
+        expBtn.className = 'py-2 rounded-lg text-sm font-semibold transition cursor-pointer text-slate-500 dark:text-slate-400';
+        incBtn.className = 'py-2 rounded-lg text-sm font-semibold transition cursor-pointer bg-emerald-500 text-white shadow-sm';
+      }
+      renderSelects();
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function renderSelects() {
+      const fw = document.getElementById('filterWallet');
+      const prevFW = fw.value || 'all';
+      fw.innerHTML = `<option value="all">Все кошельки</option>` +
+        state.wallets.map(w => `<option value="${w.id}">${escapeHtml(w.name)}</option>`).join('');
+      fw.value = state.wallets.some(w => w.id === prevFW) ? prevFW : 'all';
+
+      const fu = document.getElementById('filterUser');
+      const prevFU = fu.value || 'all';
+      fu.innerHTML = `<option value="all">Все участники</option>` +
+        state.users.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
+      fu.value = state.users.includes(prevFU) ? prevFU : 'all';
+
+      const tc = document.getElementById('txCategory');
+      const cats = state.categories[currentOpType] || [];
+      tc.innerHTML = cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+
+      const tw = document.getElementById('txWallet');
+      const prevTW = tw.value;
+      tw.innerHTML = state.wallets.map(w => `<option value="${w.id}">${escapeHtml(w.name)}</option>`).join('');
+      if (state.wallets.some(w => w.id === prevTW)) tw.value = prevTW;
+
+      const tu = document.getElementById('txUser');
+      const prevTU = tu.value;
+      tu.innerHTML = state.users.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
+      if (state.users.includes(prevTU)) tu.value = prevTU;
+    }
+
+    function inPeriod(dateStr, period) {
+      if (period === 'all') return true;
+      const d = new Date(dateStr + 'T00:00:00');
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      if (period === 'today') return d.getTime() === today.getTime();
+      if (period === 'week') {
+        const weekAgo = new Date(today);
+        weekAgo.setDate(today.getDate() - 6);
+        return d >= weekAgo && d <= today;
+      }
+      if (period === 'month') return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+      if (period === 'year') return d.getFullYear() === now.getFullYear();
+      return true;
+    }
+
+    function getWalletBalance(walletId) {
+      const w = state.wallets.find(x => x.id === walletId);
+      const init = w ? Number(w.initial || 0) : 0;
+      const delta = state.transactions
+        .filter(t => t.walletId === walletId)
+        .reduce((acc, t) => acc + (t.type === 'income' ? Number(t.amount) : -Number(t.amount)), 0);
+      return init + delta;
+    }
+
+    function formatDate(iso) {
+      const [y, m, d] = iso.split('-');
+      return `${d}.${m}.${y}`;
+    }
+
+    function pluralize(n, one, few, many) {
+      const mod10 = n % 10, mod100 = n % 100;
+      if (mod10 === 1 && mod100 !== 11) return one;
+      if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return few;
+      return many;
+    }
+
+    function render() {
+      const period = document.getElementById('filterPeriod').value;
+      const walletFilter = document.getElementById('filterWallet').value;
+      const userFilter = document.getElementById('filterUser').value;
+      const typeFilter = document.getElementById('filterType').value;
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+
+      // Рендер карточек кошельков
+      const totalAll = state.wallets.reduce((sum, w) => sum + getWalletBalance(w.id), 0);
+      const wg = document.getElementById('walletsGrid');
+      wg.innerHTML = `
+        <div onclick="selectWalletFilter('all')"
+             class="primary-grad text-white rounded-2xl p-4 sm:p-5 shadow-md shadow-indigo-500/20 cursor-pointer transition hover:-translate-y-0.5 flex flex-col gap-1.5 border-2 ${walletFilter === 'all' ? 'border-white/60' : 'border-transparent'}">
+          <div class="text-xs font-semibold flex items-center gap-2 opacity-95">💳 Общая сумма</div>
+          <div class="text-2xl font-extrabold tracking-tight">${fmt(totalAll)}</div>
+          <div class="text-xs opacity-85">${state.wallets.length} ${pluralize(state.wallets.length, 'кошелёк', 'кошелька', 'кошельков')}</div>
+        </div>
+      ` + state.wallets.map(w => `
+        <div onclick="selectWalletFilter('${w.id}')"
+             class="bg-white dark:bg-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm cursor-pointer transition hover:-translate-y-0.5 flex flex-col gap-1.5 border-2 ${walletFilter === w.id ? 'border-indigo-500' : 'border-slate-200 dark:border-slate-700 hover:border-indigo-400'}">
+          <div class="text-xs font-semibold flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${w.color}"></span>
+            <span class="truncate">${escapeHtml(w.name)}</span>
+          </div>
+          <div class="text-2xl font-extrabold tracking-tight">${fmt(getWalletBalance(w.id))}</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400">Нажмите для фильтра</div>
+        </div>
+      `).join('');
+
+      // Фильтрация операций
+      const filteredBase = state.transactions.filter(t => {
+        if (!inPeriod(t.date, period)) return false;
+        if (walletFilter !== 'all' && t.walletId !== walletFilter) return false;
+        if (userFilter !== 'all' && t.user !== userFilter) return false;
+        return true;
+      });
+
+      const incomeSum = filteredBase.filter(t => t.type === 'income').reduce((a, b) => a + Number(b.amount), 0);
+      const expenseSum = filteredBase.filter(t => t.type === 'expense').reduce((a, b) => a + Number(b.amount), 0);
+
+      document.getElementById('kpiIncome').textContent = fmt(incomeSum);
+      document.getElementById('kpiExpense').textContent = fmt(expenseSum);
+      document.getElementById('kpiBalance').textContent = fmt(incomeSum - expenseSum);
+
+      const filteredList = filteredBase.filter(t => {
+        if (typeFilter !== 'all' && t.type !== typeFilter) return false;
+        if (query) {
+          const hay = `${t.category} ${t.comment} ${t.user}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      }).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+
+      document.getElementById('txCount').textContent = `${filteredList.length} ${pluralize(filteredList.length, 'запись', 'записи', 'записей')}`;
+      document.getElementById('trashCount').textContent = state.deleted.length;
+
+      const listEl = document.getElementById('txList');
+      if (!filteredList.length) {
+        listEl.innerHTML = `
+          <div class="border border-dashed border-slate-300 dark:border-slate-600 rounded-xl py-10 px-4 text-center text-sm text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/40">
+            Операции не найдены. Добавьте первую запись выше.
+          </div>
+        `;
+      } else {
+        listEl.innerHTML = filteredList.map(t => {
+          const wName = (state.wallets.find(w => w.id === t.walletId) || {}).name || 'Удалён';
+          const sign = t.type === 'income' ? '+' : '−';
+          const amtColor = t.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400';
+          return `
+            <div class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 animate-fade-in">
+              <div class="min-w-0">
+                <div class="text-sm font-bold truncate">${escapeHtml(t.category)}</div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  ${formatDate(t.date)} · ${escapeHtml(wName)} · ${escapeHtml(t.user)}${t.comment ? ' · ' + escapeHtml(t.comment) : ''}
+                </div>
+              </div>
+              <div class="flex items-center gap-2.5 flex-shrink-0">
+                <span class="text-sm font-extrabold ${amtColor}">${sign}${fmt(t.amount)}</span>
+                <button type="button" onclick="deleteTransaction('${t.id}')" title="Удалить в корзину"
+                        class="text-slate-400 hover:text-rose-500 border border-slate-200 dark:border-slate-700 hover:border-rose-400 rounded-lg px-2 py-1 text-xs transition cursor-pointer">
+                  🗑
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function selectWalletFilter(id) {
+      document.getElementById('filterWallet').value = id;
+      render();
+    }
+
+    // Операции
+    function addTransaction(e) {
+      e.preventDefault();
+      const amount = parseFloat(document.getElementById('txAmount').value);
+      if (!amount || amount <= 0) return;
+
+      state.transactions.push({
+        id: uid(),
+        type: currentOpType,
+        amount,
+        date: document.getElementById('txDate').value,
+        category: document.getElementById('txCategory').value,
+        walletId: document.getElementById('txWallet').value,
+        user: document.getElementById('txUser').value,
+        comment: document.getElementById('txComment').value.trim(),
+        createdAt: new Date().toISOString()
+      });
+
+      document.getElementById('txAmount').value = '';
+      document.getElementById('txComment').value = '';
+      saveState(true);
+      render();
+      toast('Операция добавлена');
+    }
+
+    function deleteTransaction(id) {
+      const idx = state.transactions.findIndex(t => t.id === id);
+      if (idx === -1) return;
+      const [removed] = state.transactions.splice(idx, 1);
+      state.deleted.unshift({ ...removed, deletedAt: new Date().toISOString() });
+      saveState(true);
+      render();
+      toast('Перемещено в историю удалений');
+    }
+
+    function restoreTransaction(id) {
+      const idx = state.deleted.findIndex(t => t.id === id);
+      if (idx === -1) return;
+      const [item] = state.deleted.splice(idx, 1);
+      delete item.deletedAt;
+      state.transactions.push(item);
+      saveState(true);
+      render();
+      renderTrash();
+      toast('Операция восстановлена');
+    }
+
+    // Управление модалками
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function openConfirmModal(action, payload) {
+      pendingConfirmAction = { action, payload };
+      const title = document.getElementById('confirmTitle');
+      const text = document.getElementById('confirmText');
+      if (action === 'clearAll') {
+        title.textContent = 'Очистить все данные?';
+        text.textContent = 'Все операции, кошельки и справочники будут сброшены к значениям по умолчанию.';
+      } else if (action === 'emptyTrash') {
+        title.textContent = 'Очистить корзину?';
+        text.textContent = 'История удалений будет полностью очищена без возможности восстановления.';
+      } else if (action === 'removeWallet') {
+        title.textContent = 'Удалить кошелёк?';
+        text.textContent = 'Кошелёк будет удалён из списка.';
+      }
+      openModal('confirmModal');
+    }
+
+    document.getElementById('confirmOkBtn').addEventListener('click', () => {
+      if (!pendingConfirmAction) return;
+      const { action, payload } = pendingConfirmAction;
+      closeModal('confirmModal');
+      if (action === 'clearAll') {
+        state = structuredClone(DEFAULT_STATE);
+        saveState(true);
+        renderSelects();
+        render();
+        toast('Все данные очищены');
+      } else if (action === 'emptyTrash') {
+        state.deleted = [];
+        saveState(true);
+        render();
+        renderTrash();
+        toast('Корзина очищена');
+      } else if (action === 'removeWallet') {
+        state.wallets.splice(payload, 1);
+        saveState(true);
+        renderSelects();
+        renderDict();
+        render();
+        toast('Кошелёк удалён');
+      }
+      pendingConfirmAction = null;
+    });
+
+    // Кошельки
+    function openWalletModal() { openModal('walletModal'); }
+    function addWallet(e) {
+      e.preventDefault();
+      const name = document.getElementById('wName').value.trim();
+      if (!name) return;
+      state.wallets.push({
+        id: 'w_' + uid(),
+        name,
+        initial: parseFloat(document.getElementById('wInitial').value) || 0,
+        color: document.getElementById('wColor').value
+      });
+      document.getElementById('wName').value = '';
+      document.getElementById('wInitial').value = '0';
+      closeModal('walletModal');
+      saveState(true);
+      renderSelects();
+      render();
+      toast('Кошелёк добавлен');
+    }
+
+    // Справочники
+    function openDictModal() {
+      openModal('dictModal');
+      renderDict();
+    }
+
+    function switchDictTab(tab, btn) {
+      currentDictTab = tab;
+      document.querySelectorAll('.dict-tab').forEach(b => {
+        b.className = 'dict-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 cursor-pointer';
+      });
+      btn.className = 'dict-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white cursor-pointer';
+      renderDict();
+    }
+
+    function renderDict() {
+      const el = document.getElementById('dictContent');
+      if (currentDictTab === 'users') {
+        el.innerHTML = `
+          <div class="flex gap-2 mb-3">
+            <input id="newUserName" placeholder="Имя участника" class="flex-1 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-sm outline-none focus:border-indigo-500" />
+            <button type="button" onclick="addUser()" class="primary-grad text-white px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer">Добавить</button>
+          </div>
+          <div class="flex flex-col gap-2">
+            ${state.users.map((u, i) => `
+              <div class="flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 text-sm">
+                <span>${escapeHtml(u)}</span>
+                ${state.users.length > 1 ? `<button type="button" onclick="removeUser(${i})" class="text-slate-400 hover:text-rose-500 px-1.5 cursor-pointer">✕</button>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (currentDictTab === 'expCats' || currentDictTab === 'incCats') {
+        const key = currentDictTab === 'expCats' ? 'expense' : 'income';
+        el.innerHTML = `
+          <div class="flex gap-2 mb-3">
+            <input id="newCatName" placeholder="Название категории" class="flex-1 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-sm outline-none focus:border-indigo-500" />
+            <button type="button" onclick="addCat('${key}')" class="primary-grad text-white px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer">Добавить</button>
+          </div>
+          <div class="flex flex-col gap-2">
+            ${state.categories[key].map((c, i) => `
+              <div class="flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 text-sm">
+                <span>${escapeHtml(c)}</span>
+                ${state.categories[key].length > 1 ? `<button type="button" onclick="removeCat('${key}', ${i})" class="text-slate-400 hover:text-rose-500 px-1.5 cursor-pointer">✕</button>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (currentDictTab === 'wallets') {
+        el.innerHTML = `
+          <div class="flex flex-wrap gap-2 mb-3">
+            <input id="dictWName" placeholder="Название" class="flex-1 min-w-[120px] px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-sm outline-none focus:border-indigo-500" />
+            <input id="dictWInit" type="number" step="0.01" placeholder="Баланс" value="0" class="w-28 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-sm outline-none focus:border-indigo-500" />
+            <input id="dictWColor" type="color" value="#10b981" class="w-10 h-[38px] p-1 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 cursor-pointer" />
+            <button type="button" onclick="addWalletFromDict()" class="primary-grad text-white px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer">+</button>
+          </div>
+          <div class="flex flex-col gap-2">
+            ${state.wallets.map((w, i) => `
+              <div class="flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 text-sm">
+                <span class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full" style="background:${w.color}"></span>
+                  <b>${escapeHtml(w.name)}</b> <span class="text-xs text-slate-500">(старт: ${fmt(w.initial || 0)})</span>
+                </span>
+                ${state.wallets.length > 1 ? `<button type="button" onclick="openConfirmModal('removeWallet', ${i})" class="text-slate-400 hover:text-rose-500 px-1.5 cursor-pointer">✕</button>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+    }
+
+    function addUser() {
+      const v = document.getElementById('newUserName').value.trim();
+      if (!v || state.users.includes(v)) return;
+      state.users.push(v);
+      saveState(true); renderSelects(); renderDict();
+      toast('Пользователь добавлен');
+    }
+    function removeUser(i) {
+      state.users.splice(i, 1);
+      saveState(true); renderSelects(); renderDict(); render();
+    }
+    function addCat(key) {
+      const v = document.getElementById('newCatName').value.trim();
+      if (!v || state.categories[key].includes(v)) return;
+      state.categories[key].push(v);
+      saveState(true); renderSelects(); renderDict();
+      toast('Категория добавлена');
+    }
+    function removeCat(key, i) {
+      state.categories[key].splice(i, 1);
+      saveState(true); renderSelects(); renderDict();
+    }
+    function addWalletFromDict() {
+      const name = document.getElementById('dictWName').value.trim();
+      if (!name) return;
+      state.wallets.push({
+        id: 'w_' + uid(),
+        name,
+        initial: parseFloat(document.getElementById('dictWInit').value) || 0,
+        color: document.getElementById('dictWColor').value
+      });
+      saveState(true); renderSelects(); renderDict(); render();
+      toast('Кошелёк добавлен');
+    }
+
+    // Корзина
+    function openTrashModal() {
+      openModal('trashModal');
+      renderTrash();
+    }
+    function renderTrash() {
+      const el = document.getElementById('trashList');
+      if (!state.deleted.length) {
+        el.innerHTML = `<div class="border border-dashed border-slate-300 dark:border-slate-600 rounded-xl py-8 text-center text-sm text-slate-500">История удалений пуста.</div>`;
+        return;
+      }
+      el.innerHTML = state.deleted.map(t => `
+        <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 text-sm">
+          <div>
+            <b>${escapeHtml(t.category)}</b> (${t.type === 'income' ? '+' : '−'}${fmt(t.amount)})
+            <div class="text-xs text-slate-500">${formatDate(t.date)} · ${escapeHtml(t.user)}</div>
+          </div>
+          <button type="button" onclick="restoreTransaction('${t.id}')" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-indigo-500 text-xs font-semibold cursor-pointer">Восстановить</button>
+        </div>
+      `).join('');
+    }
+
+    // Экспорт в CSV (UTF-8 BOM для Excel)
+    function exportCSV() {
+      const rows = [['Дата', 'Тип', 'Категория', 'Кошелёк', 'Пользователь', 'Сумма', 'Комментарий']];
+      state.transactions.forEach(t => {
+        const wName = (state.wallets.find(w => w.id === t.walletId) || {}).name || '';
+        rows.push([
+          t.date,
+          t.type === 'income' ? 'Доход' : 'Расход',
+          t.category,
+          wName,
+          t.user,
+          String(t.amount).replace('.', ','),
+          t.comment || ''
+        ]);
+      });
+      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `home-accounting-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      toast('CSV файл скачан');
+    }
+
+    // Google Таблицы
+    function openSheetsModal() {
+      document.getElementById('gsUrlInput').value = settings.gsUrl || '';
+      document.getElementById('gsAutoSync').checked = !!settings.autoSync;
+      document.getElementById('gsStatus').textContent = settings.lastSync ? `Последняя синхронизация: ${settings.lastSync}` : '';
+      openModal('sheetsModal');
+    }
+    function saveSheetsSettings() {
+      settings.gsUrl = document.getElementById('gsUrlInput').value.trim();
+      settings.autoSync = document.getElementById('gsAutoSync').checked;
+      saveSettings();
+      if (settings.gsUrl) {
+        setSyncBadge('ok', 'Google Таблицы подключены');
+        toast('Настройки сохранены');
+      } else {
+        setSyncBadge('', 'Локальный режим');
+        toast('Локальный режим включён');
+      }
+    }
+    async function pushToSheets(silent = false) {
+      if (!settings.gsUrl) {
+        if (!silent) toast('Сначала укажите URL Google Apps Script');
+        return;
+      }
+      setSyncBadge('busy', 'Отправка...');
+      try {
+        const res = await fetch(settings.gsUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'save', payload: state })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          settings.lastSync = new Date().toLocaleString('ru-RU');
+          saveSettings();
+          setSyncBadge('ok', 'Синхронизировано');
+          document.getElementById('gsStatus').textContent = `Последняя синхронизация: ${settings.lastSync}`;
+          if (!silent) toast('Данные выгружены в Google Таблицу');
+        } else {
+          throw new Error(data.error || 'Ошибка сервера');
+        }
+      } catch (err) {
+        setSyncBadge('err', 'Ошибка синхронизации');
+        if (!silent) toast('Ошибка: ' + err.message);
+      }
+    }
+    async function pullFromSheets() {
+      if (!settings.gsUrl) {
+        toast('Сначала укажите URL Google Apps Script');
+        return;
+      }
+      setSyncBadge('busy', 'Загрузка...');
+      try {
+        const res = await fetch(settings.gsUrl + '?action=load');
+        const data = await res.json();
+        if (data.ok && data.payload) {
+          state = { ...structuredClone(DEFAULT_STATE), ...data.payload };
+          saveState(false);
+          renderSelects();
+          render();
+          settings.lastSync = new Date().toLocaleString('ru-RU');
+          saveSettings();
+          setSyncBadge('ok', 'Синхронизировано');
+          document.getElementById('gsStatus').textContent = `Последняя синхронизация: ${settings.lastSync}`;
+          toast('Данные загружены из Google Таблицы');
+        } else {
+          throw new Error(data.error || 'Таблица пока пуста');
+        }
+      } catch (err) {
+        setSyncBadge('err', 'Ошибка загрузки');
+        toast('Ошибка: ' + err.message);
+      }
+    }
+
+    // Голосовой ввод (Web Speech API, ru-RU)
+    const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let isListening = false;
+
+    function setVoiceUI(listening, statusText = '') {
+      const btn = document.getElementById('voiceBtn');
+      const icon = document.getElementById('voiceBtnIcon');
+      const label = document.getElementById('voiceBtnText');
+      const status = document.getElementById('voiceStatus');
+
+      isListening = listening;
+      if (listening) {
+        btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-500 bg-rose-500 text-white text-xs font-semibold transition cursor-pointer voice-listening';
+        icon.textContent = '⏹';
+        label.textContent = 'Стоп';
+      } else {
+        btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:border-indigo-500 text-xs font-semibold transition cursor-pointer';
+        icon.textContent = '🎤';
+        label.textContent = 'Голос';
+      }
+
+      if (statusText) {
+        status.textContent = statusText;
+        status.classList.remove('hidden');
+      } else {
+        status.classList.add('hidden');
+      }
+    }
+
+    function toggleVoiceInput() {
+      if (!SpeechRecognitionAPI) {
+        toast('Ваш браузер не поддерживает голосовой ввод. Попробуйте Chrome или Safari.');
+        return;
+      }
+
+      if (isListening && recognition) {
+        recognition.stop();
+        return;
+      }
+
+      try {
+        recognition = new SpeechRecognitionAPI();
+        recognition.lang = 'ru-RU';
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
+
+        recognition.onstart = () => {
+          setVoiceUI(true, 'Слушаю... скажите, например: «Продукты 1450 с карты»');
+        };
+
+        recognition.onresult = (event) => {
+          let transcript = '';
+          let isFinal = false;
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            transcript += event.results[i][0].transcript;
+            if (event.results[i].isFinal) isFinal = true;
+          }
+          transcript = transcript.trim();
+          if (!isFinal) {
+            setVoiceUI(true, `Распознаю: «${transcript}»`);
+          } else {
+            parseVoiceCommand(transcript);
+            setVoiceUI(false, `Распознано: «${transcript}» — проверьте поля и нажмите «Добавить операцию»`);
+          }
+        };
+
+        recognition.onerror = (event) => {
+          let msg = 'Не удалось распознать речь';
+          if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+            msg = 'Нет доступа к микрофону. Разрешите его в настройках браузера (нужен HTTPS).';
+          } else if (event.error === 'no-speech') {
+            msg = 'Речь не обнаружена. Попробуйте ещё раз.';
+          }
+          setVoiceUI(false, msg);
+          toast(msg);
+        };
+
+        recognition.onend = () => {
+          if (isListening) setVoiceUI(false, document.getElementById('voiceStatus').textContent);
+        };
+
+        recognition.start();
+      } catch (err) {
+        setVoiceUI(false);
+        toast('Ошибка запуска микрофона: ' + err.message);
+      }
+    }
+
+    function parseVoiceCommand(rawText) {
+      let text = rawText.trim();
+      const lower = text.toLowerCase();
+
+      // 1. Определяем тип операции (Доход / Расход)
+      const incomeKeywords = ['доход', 'зарплат', 'пришл', 'получил', 'кэшбэк', 'кешбэк', 'подарил', 'процент', 'перевел', 'подработ'];
+      const isIncome = incomeKeywords.some(kw => lower.includes(kw));
+      setOpType(isIncome ? 'income' : 'expense');
+
+      let remainder = lower;
+
+      // 2. Извлекаем относительную дату
+      const now = new Date();
+      if (remainder.includes('позавчера')) {
+        now.setDate(now.getDate() - 2);
+        document.getElementById('txDate').value = now.toISOString().slice(0, 10);
+        remainder = remainder.replace(/позавчера/g, ' ');
+      } else if (remainder.includes('вчера')) {
+        now.setDate(now.getDate() - 1);
+        document.getElementById('txDate').value = now.toISOString().slice(0, 10);
+        remainder = remainder.replace(/вчера/g, ' ');
+      } else if (remainder.includes('сегодня')) {
+        document.getElementById('txDate').value = now.toISOString().slice(0, 10);
+        remainder = remainder.replace(/сегодня/g, ' ');
+      }
+
+      // 3. Извлекаем сумму (числа и базовые словесные формы)
+      let amount = null;
+      if (/полторы\s+тысяч/.test(remainder)) {
+        amount = 1500;
+        remainder = remainder.replace(/полторы\s+тысяч[аи]?/g, ' ');
+      } else {
+        const spokenThousand = remainder.match(/(\d+(?:[.,]\d+)?)\s*(?:тыс\.?|тысяч[аи]?)/);
+        if (spokenThousand) {
+          amount = parseFloat(spokenThousand[1].replace(',', '.')) * 1000;
+          remainder = remainder.replace(spokenThousand[0], ' ');
+        } else if (/(?:^|\s)тысяч[ауи]?(?:\s|$)/.test(remainder)) {
+          amount = 1000;
+          remainder = remainder.replace(/(?:^|\s)тысяч[ауи]?(?=\s|$)/g, ' ');
+        } else {
+          const numMatch = remainder.match(/(\d{1,3}(?:\s+\d{3})+|\d+)(?:[.,](\d{1,2}))?/);
+          if (numMatch) {
+            const intPart = numMatch[1].replace(/\s+/g, '');
+            const decPart = numMatch[2] ? '.' + numMatch[2] : '';
+            amount = parseFloat(intPart + decPart);
+            remainder = remainder.replace(numMatch[0], ' ');
+          }
+        }
+      }
+      if (amount && amount > 0) {
+        document.getElementById('txAmount').value = amount;
+      }
+
+      // 4. Подбираем категорию из текущего типа
+      const cats = state.categories[currentOpType] || [];
+      let matchedCat = cats.find(c => lower.includes(c.toLowerCase()));
+      if (!matchedCat) {
+        matchedCat = cats.find(c => {
+          const words = c.toLowerCase().split(/[\s,/]+/).filter(w => w.length >= 4);
+          return words.some(w => lower.includes(w.slice(0, Math.max(4, w.length - 1))));
+        });
+      }
+      if (matchedCat) {
+        document.getElementById('txCategory').value = matchedCat;
+        remainder = remainder.replace(new RegExp(matchedCat.toLowerCase(), 'gi'), ' ');
+      }
+
+      // 5. Подбираем кошелёк
+      let matchedWallet = state.wallets.find(w => lower.includes(w.name.toLowerCase()));
+      if (!matchedWallet) {
+        if (/(?:\bнал\b|налич)/.test(lower)) {
+          matchedWallet = state.wallets.find(w => /налич/i.test(w.name));
+        } else if (/карт/.test(lower)) {
+          matchedWallet = state.wallets.find(w => /карт/i.test(w.name));
+        } else if (/(?:счёт|счет|накоп)/.test(lower)) {
+          matchedWallet = state.wallets.find(w => /(счёт|счет|накоп)/i.test(w.name));
+        }
+      }
+      if (matchedWallet) {
+        document.getElementById('txWallet').value = matchedWallet.id;
+        remainder = remainder
+          .replace(/(?:с|со|на|через|по)\s*(?:наличн\w*|нал\b|карт\w*|сч[её]т\w*|накоп\w*)/gi, ' ')
+          .replace(new RegExp(matchedWallet.name.toLowerCase(), 'gi'), ' ');
+      }
+
+      // 6. Подбираем пользователя
+      const matchedUser = state.users.find(u => u.length >= 2 && lower.includes(u.toLowerCase()));
+      if (matchedUser) {
+        document.getElementById('txUser').value = matchedUser;
+        remainder = remainder.replace(new RegExp(matchedUser.toLowerCase(), 'gi'), ' ');
+      }
+
+      // 7. Очищаем остаток и подставляем в комментарий
+      const cleanedComment = remainder
+        .replace(/\b(рублей|рубля|рубль|руб|р|доход|расход|потратил|потратила|купил|купила|на|с|со|в|за|по|от)\b/gi, ' ')
+        .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      if (cleanedComment) {
+        document.getElementById('txComment').value = cleanedComment.charAt(0).toUpperCase() + cleanedComment.slice(1);
+      }
+
+      toast('Поля заполнены голосом');
+    }
+
+    // Инициализация
+    document.getElementById('txDate').value = new Date().toISOString().slice(0, 10);
+    ['filterPeriod', 'filterWallet', 'filterUser'].forEach(id =>
+      document.getElementById(id).addEventListener('change', render)
+    );
+    ['walletModal', 'dictModal', 'trashModal', 'sheetsModal', 'confirmModal'].forEach(id => {
+      document.getElementById(id).addEventListener('click', e => {
+        if (e.target.id === id) closeModal(id);
+      });
+    });
+
+    applyTheme();
+    renderSelects();
+    render();
+    if (settings.gsUrl) setSyncBadge('ok', 'Google Таблицы подключены');
+  </script>
+</body>
+</html>
